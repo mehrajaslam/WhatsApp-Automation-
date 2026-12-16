@@ -1,0 +1,6 @@
+{
+  "name": "Pak & World Strikers TKD Academy",
+  "description": "WhatsApp automation, attendance tracking, fee voucher management, training schedules, and parent/athlete reply desk for Pak & World Strikers Taekwondo Academy.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

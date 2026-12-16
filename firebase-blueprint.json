@@ -1,0 +1,808 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public academy coach or administrator profile without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "academyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "role": {
+          "type": "string",
+          "enum": ["coach", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "academyName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Isolated private PII contact information for the authenticated academy owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "whatsappBusinessPhone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "whatsappBusinessPhone", "updatedAt"]
+    },
+    "TrainingProgram": {
+      "title": "TrainingProgram",
+      "description": "Taekwondo training batch schedule, time slot, and curriculum focus.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "ageGroup": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "beltLevels": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "days": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "timeSlot": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "coachName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "matArea": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "curriculumFocus": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "ageGroup",
+        "beltLevels",
+        "days",
+        "timeSlot",
+        "coachName",
+        "matArea",
+        "curriculumFocus",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Enrolled Taekwondo athlete profile with parent WhatsApp contact and fee rate.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rollNo": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "parentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "parentWhatsapp": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 32
+        },
+        "athleteWhatsapp": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "beltRank": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "programId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "programName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "monthlyFee": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused", "graduated"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "rollNo",
+        "studentName",
+        "parentName",
+        "parentWhatsapp",
+        "athleteWhatsapp",
+        "beltRank",
+        "programId",
+        "programName",
+        "monthlyFee",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily attendance status and WhatsApp notification tracking for a student.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "parentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "parentWhatsapp": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 32
+        },
+        "programId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "programName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["present", "absent", "late", "excused"]
+        },
+        "notifiedWhatsapp": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "studentId",
+        "studentName",
+        "parentName",
+        "parentWhatsapp",
+        "programId",
+        "programName",
+        "date",
+        "status",
+        "notifiedWhatsapp",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FeeVoucher": {
+      "title": "FeeVoucher",
+      "description": "Monthly academy fee voucher record for an athlete.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voucherNo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "parentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "parentWhatsapp": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 32
+        },
+        "programName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "billingMonth": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "paid", "overdue", "voided"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "paidDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "reminderSentCount": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "voucherNo",
+        "studentId",
+        "studentName",
+        "parentName",
+        "parentWhatsapp",
+        "programName",
+        "billingMonth",
+        "amount",
+        "dueDate",
+        "status",
+        "paymentMethod",
+        "paidDate",
+        "reminderSentCount",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReminderRule": {
+      "title": "ReminderRule",
+      "description": "Custom WhatsApp reminder template and schedule configuration.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["training_time", "fee_voucher", "attendance_alert", "program_update", "belt_test", "custom"]
+        },
+        "triggerTiming": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "targetAudience": {
+          "type": "string",
+          "enum": ["parents", "athletes", "both"]
+        },
+        "templateText": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "isEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "triggerTiming",
+        "targetAudience",
+        "templateText",
+        "isEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MessageLog": {
+      "title": "MessageLog",
+      "description": "Immutable log of WhatsApp reminders and parent/athlete replies.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "recipientPhone": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["outbound", "inbound"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["training_time", "fee_voucher", "attendance_alert", "auto_reply", "belt_test", "custom"]
+        },
+        "messageText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "deliveryMode": {
+          "type": "string",
+          "enum": ["whatsapp_link", "cloud_api", "simulator"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sent", "queued", "replied", "failed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "studentId",
+        "recipientName",
+        "recipientPhone",
+        "direction",
+        "category",
+        "messageText",
+        "deliveryMode",
+        "status",
+        "createdAt"
+      ]
+    },
+    "BeltPromotionTest": {
+      "title": "BeltPromotionTest",
+      "description": "Scheduled Taekwondo belt grading and promotion test session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "testDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "testTime": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "venue": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "examinerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "eligibleBelts": {
+          "type": "array"
+        },
+        "gradingFee": {
+          "type": "number"
+        },
+        "minAttendanceRequired": {
+          "type": "number"
+        },
+        "requirementsSummary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "testDate",
+        "testTime",
+        "venue",
+        "examinerName",
+        "eligibleBelts",
+        "gradingFee",
+        "minAttendanceRequired",
+        "requirementsSummary",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BeltTestCandidate": {
+      "title": "BeltTestCandidate",
+      "description": "Per-athlete readiness and WhatsApp notice tracking under a belt promotion test.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "testId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "currentBelt": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "targetBelt": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "readinessStatus": {
+          "type": "string",
+          "enum": ["ready", "needs_practice", "deferred", "promoted"]
+        },
+        "notifiedWhatsapp": {
+          "type": "boolean"
+        },
+        "coachNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "testId",
+        "studentId",
+        "studentName",
+        "currentBelt",
+        "targetBelt",
+        "readinessStatus",
+        "notifiedWhatsapp",
+        "coachNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AcademyForm": {
+      "title": "AcademyForm",
+      "description": "Metadata reference for a connected Google Form used by the academy for secure intake and parent consent.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "formId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["admission", "belt_test_consent", "medical_waiver", "parent_feedback", "custom"]
+        },
+        "responderUri": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500
+        },
+        "linkedProgramId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "linkedProgramName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "formId",
+        "title",
+        "category",
+        "responderUri",
+        "linkedProgramId",
+        "linkedProgramName",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public coach profile metadata."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Isolated private PII contact information for the coach."
+    },
+    "/trainingPrograms/{programId}": {
+      "schema": { "$ref": "#/entities/TrainingProgram" },
+      "description": "Academy training programs and batch timings."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Enrolled Taekwondo students and parent WhatsApp numbers."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily attendance records and WhatsApp absentee tracking."
+    },
+    "/feeVouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/FeeVoucher" },
+      "description": "Monthly fee vouchers and payment status."
+    },
+    "/reminderRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/ReminderRule" },
+      "description": "Custom WhatsApp reminder templates and timing rules."
+    },
+    "/messageLogs/{logId}": {
+      "schema": { "$ref": "#/entities/MessageLog" },
+      "description": "Log of outbound WhatsApp reminders and parent/athlete replies."
+    },
+    "/beltTests/{testId}": {
+      "schema": { "$ref": "#/entities/BeltPromotionTest" },
+      "description": "Scheduled Taekwondo belt promotion test events."
+    },
+    "/beltTests/{testId}/candidates/{studentId}": {
+      "schema": { "$ref": "#/entities/BeltTestCandidate" },
+      "description": "Eligible athlete readiness status and WhatsApp notice tracking."
+    },
+    "/academyForms/{formDocId}": {
+      "schema": { "$ref": "#/entities/AcademyForm" },
+      "description": "Connected Google Forms metadata for secure academy intake and responses."
+    }
+  }
+}

@@ -1,0 +1,618 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'mehrajaslam57@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isRecordOwner() {
+      return isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'academyName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'academyName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.academyName is string && data.academyName.size() >= 1 && data.academyName.size() <= 140
+        && data.role in ['coach', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateContact(data) {
+      return data.keys().hasAll(['uid', 'email', 'whatsappBusinessPhone', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'whatsappBusinessPhone', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() <= 200
+        && data.whatsappBusinessPhone is string && data.whatsappBusinessPhone.size() <= 32
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrainingProgram(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'ageGroup', 'beltLevels', 'days', 'timeSlot',
+          'coachName', 'matArea', 'curriculumFocus', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'ageGroup', 'beltLevels', 'days', 'timeSlot',
+          'coachName', 'matArea', 'curriculumFocus', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.ageGroup is string && data.ageGroup.size() >= 1 && data.ageGroup.size() <= 80
+        && data.beltLevels is string && data.beltLevels.size() >= 1 && data.beltLevels.size() <= 120
+        && data.days is string && data.days.size() >= 2 && data.days.size() <= 100
+        && data.timeSlot is string && data.timeSlot.size() >= 2 && data.timeSlot.size() <= 80
+        && data.coachName is string && data.coachName.size() >= 2 && data.coachName.size() <= 100
+        && data.matArea is string && data.matArea.size() >= 1 && data.matArea.size() <= 80
+        && data.curriculumFocus is string && data.curriculumFocus.size() >= 2 && data.curriculumFocus.size() <= 600
+        && data.status in ['active', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'ownerId', 'rollNo', 'studentName', 'parentName', 'parentWhatsapp',
+          'athleteWhatsapp', 'beltRank', 'programId', 'programName', 'monthlyFee',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'rollNo', 'studentName', 'parentName', 'parentWhatsapp',
+          'athleteWhatsapp', 'beltRank', 'programId', 'programName', 'monthlyFee',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.rollNo is string && data.rollNo.size() >= 2 && data.rollNo.size() <= 32
+        && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120
+        && data.parentName is string && data.parentName.size() >= 2 && data.parentName.size() <= 120
+        && data.parentWhatsapp is string && data.parentWhatsapp.size() >= 7 && data.parentWhatsapp.size() <= 32
+        && data.athleteWhatsapp is string && data.athleteWhatsapp.size() <= 32
+        && data.beltRank is string && data.beltRank.size() >= 2 && data.beltRank.size() <= 60
+        && isValidId(data.programId)
+        && data.programName is string && data.programName.size() >= 2 && data.programName.size() <= 120
+        && (data.monthlyFee is int || data.monthlyFee is float) && data.monthlyFee >= 0 && data.monthlyFee <= 1000000
+        && data.status in ['active', 'paused', 'graduated']
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttendanceRecord(data) {
+      return data.keys().hasAll([
+          'ownerId', 'studentId', 'studentName', 'parentName', 'parentWhatsapp',
+          'programId', 'programName', 'date', 'status', 'notifiedWhatsapp', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'studentId', 'studentName', 'parentName', 'parentWhatsapp',
+          'programId', 'programName', 'date', 'status', 'notifiedWhatsapp', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120
+        && data.parentName is string && data.parentName.size() >= 2 && data.parentName.size() <= 120
+        && data.parentWhatsapp is string && data.parentWhatsapp.size() >= 7 && data.parentWhatsapp.size() <= 32
+        && isValidId(data.programId)
+        && data.programName is string && data.programName.size() >= 2 && data.programName.size() <= 120
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.status in ['present', 'absent', 'late', 'excused']
+        && data.notifiedWhatsapp is bool
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFeeVoucher(data) {
+      return data.keys().hasAll([
+          'ownerId', 'voucherNo', 'studentId', 'studentName', 'parentName', 'parentWhatsapp',
+          'programName', 'billingMonth', 'amount', 'dueDate', 'status', 'paymentMethod',
+          'paidDate', 'reminderSentCount', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'voucherNo', 'studentId', 'studentName', 'parentName', 'parentWhatsapp',
+          'programName', 'billingMonth', 'amount', 'dueDate', 'status', 'paymentMethod',
+          'paidDate', 'reminderSentCount', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.voucherNo is string && data.voucherNo.size() >= 3 && data.voucherNo.size() <= 40
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120
+        && data.parentName is string && data.parentName.size() >= 2 && data.parentName.size() <= 120
+        && data.parentWhatsapp is string && data.parentWhatsapp.size() >= 7 && data.parentWhatsapp.size() <= 32
+        && data.programName is string && data.programName.size() >= 2 && data.programName.size() <= 120
+        && data.billingMonth is string && data.billingMonth.size() == 7 && data.billingMonth.matches('^\\d{4}-\\d{2}$')
+        && (data.amount is int || data.amount is float) && data.amount >= 0 && data.amount <= 1000000
+        && data.dueDate is string && data.dueDate.size() == 10 && data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.status in ['pending', 'paid', 'overdue', 'voided']
+        && data.paymentMethod is string && data.paymentMethod.size() <= 40
+        && data.paidDate is string && data.paidDate.size() <= 10
+        && (data.reminderSentCount is int || data.reminderSentCount is float) && data.reminderSentCount >= 0 && data.reminderSentCount <= 1000
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReminderRule(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'category', 'triggerTiming', 'targetAudience',
+          'templateText', 'isEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'category', 'triggerTiming', 'targetAudience',
+          'templateText', 'isEnabled', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.category in ['training_time', 'fee_voucher', 'attendance_alert', 'program_update', 'belt_test', 'custom']
+        && data.triggerTiming is string && data.triggerTiming.size() >= 2 && data.triggerTiming.size() <= 120
+        && data.targetAudience in ['parents', 'athletes', 'both']
+        && data.templateText is string && data.templateText.size() >= 5 && data.templateText.size() <= 1200
+        && data.isEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessageLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'studentId', 'recipientName', 'recipientPhone', 'direction',
+          'category', 'messageText', 'deliveryMode', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'studentId', 'recipientName', 'recipientPhone', 'direction',
+          'category', 'messageText', 'deliveryMode', 'status', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.studentId is string && data.studentId.size() <= 128
+        && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 120
+        && data.recipientPhone is string && data.recipientPhone.size() >= 4 && data.recipientPhone.size() <= 32
+        && data.direction in ['outbound', 'inbound']
+        && data.category in ['training_time', 'fee_voucher', 'attendance_alert', 'auto_reply', 'belt_test', 'custom']
+        && data.messageText is string && data.messageText.size() >= 1 && data.messageText.size() <= 2000
+        && data.deliveryMode in ['whatsapp_link', 'cloud_api', 'simulator']
+        && data.status in ['sent', 'queued', 'replied', 'failed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBeltPromotionTest(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'testDate', 'testTime', 'venue', 'examinerName',
+          'eligibleBelts', 'gradingFee', 'minAttendanceRequired',
+          'requirementsSummary', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'testDate', 'testTime', 'venue', 'examinerName',
+          'eligibleBelts', 'gradingFee', 'minAttendanceRequired',
+          'requirementsSummary', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.testDate is string && data.testDate.size() == 10 && data.testDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.testTime is string && data.testTime.size() >= 2 && data.testTime.size() <= 80
+        && data.venue is string && data.venue.size() >= 2 && data.venue.size() <= 120
+        && data.examinerName is string && data.examinerName.size() >= 2 && data.examinerName.size() <= 100
+        && data.eligibleBelts is list && data.eligibleBelts.size() >= 1 && data.eligibleBelts.size() <= 15 && data.eligibleBelts[0] is string
+        && (data.gradingFee is int || data.gradingFee is float) && data.gradingFee >= 0 && data.gradingFee <= 1000000
+        && (data.minAttendanceRequired is int || data.minAttendanceRequired is float) && data.minAttendanceRequired >= 0 && data.minAttendanceRequired <= 500
+        && data.requirementsSummary is string && data.requirementsSummary.size() >= 2 && data.requirementsSummary.size() <= 600
+        && data.status in ['scheduled', 'completed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBeltTestCandidate(data) {
+      return data.keys().hasAll([
+          'ownerId', 'testId', 'studentId', 'studentName', 'currentBelt',
+          'targetBelt', 'readinessStatus', 'notifiedWhatsapp', 'coachNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'testId', 'studentId', 'studentName', 'currentBelt',
+          'targetBelt', 'readinessStatus', 'notifiedWhatsapp', 'coachNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.testId)
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120
+        && data.currentBelt is string && data.currentBelt.size() >= 2 && data.currentBelt.size() <= 60
+        && data.targetBelt is string && data.targetBelt.size() >= 2 && data.targetBelt.size() <= 60
+        && data.readinessStatus in ['ready', 'needs_practice', 'deferred', 'promoted']
+        && data.notifiedWhatsapp is bool
+        && data.coachNotes is string && data.coachNotes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAcademyForm(data) {
+      return data.keys().hasAll([
+          'ownerId', 'formId', 'title', 'category', 'responderUri',
+          'linkedProgramId', 'linkedProgramName', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'formId', 'title', 'category', 'responderUri',
+          'linkedProgramId', 'linkedProgramName', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.formId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.category in ['admission', 'belt_test_consent', 'medical_waiver', 'parent_feedback', 'custom']
+        && data.responderUri is string && data.responderUri.size() >= 10 && data.responderUri.size() <= 500
+        && data.linkedProgramId is string && data.linkedProgramId.size() <= 128
+        && data.linkedProgramName is string && data.linkedProgramName.size() <= 120
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Match Blocks ---
+
+    // Connection check doc
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // Admins registry (read-only from client)
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) || isAdmin();
+      allow list, write: if false;
+    }
+
+    // Users (public non-PII metadata + split private PII subcollection)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && (incoming().role == 'coach' || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'academyName', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidUserPrivateContact(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
+          && isValidUserPrivateContact(incoming())
+          && (isOwner(userId) || isAdmin())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'whatsappBusinessPhone', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Training Programs
+    match /trainingPrograms/{programId} {
+      allow get: if isValidId(programId) && isRecordOwner();
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(programId)
+        && isVerifiedUser()
+        && isValidTrainingProgram(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(programId)
+        && isVerifiedUser()
+        && isValidTrainingProgram(incoming())
+        && isRecordOwner()
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'ageGroup', 'beltLevels', 'days', 'timeSlot',
+            'coachName', 'matArea', 'curriculumFocus', 'status', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(programId) && isVerifiedUser() && isRecordOwner();
+    }
+
+    // Students
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && isRecordOwner();
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(studentId)
+        && isVerifiedUser()
+        && isValidStudent(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/trainingPrograms/$(incoming().programId))
+        && get(/databases/$(database)/documents/trainingPrograms/$(incoming().programId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(studentId)
+        && isVerifiedUser()
+        && isValidStudent(incoming())
+        && isRecordOwner()
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().programId == existing().programId ||
+          (
+            exists(/databases/$(database)/documents/trainingPrograms/$(incoming().programId)) &&
+            get(/databases/$(database)/documents/trainingPrograms/$(incoming().programId)).data.ownerId == request.auth.uid
+          )
+        )
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'rollNo', 'studentName', 'parentName', 'parentWhatsapp', 'athleteWhatsapp',
+            'beltRank', 'programId', 'programName', 'monthlyFee', 'status', 'notes', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(studentId) && isVerifiedUser() && isRecordOwner();
+    }
+
+    // Attendance Records
+    match /attendance/{attendanceId} {
+      allow get: if isValidId(attendanceId) && isRecordOwner();
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(attendanceId)
+        && isVerifiedUser()
+        && isValidAttendanceRecord(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/students/$(incoming().studentId))
+        && get(/databases/$(database)/documents/students/$(incoming().studentId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(attendanceId)
+        && isVerifiedUser()
+        && isValidAttendanceRecord(incoming())
+        && isRecordOwner()
+        && incoming().ownerId == existing().ownerId
+        && incoming().studentId == existing().studentId
+        && incoming().date == existing().date
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'notifiedWhatsapp', 'notes', 'programId', 'programName',
+            'studentName', 'parentName', 'parentWhatsapp', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(attendanceId) && isVerifiedUser() && isRecordOwner();
+    }
+
+    // Fee Vouchers
+    match /feeVouchers/{voucherId} {
+      allow get: if isValidId(voucherId) && isRecordOwner();
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(voucherId)
+        && isVerifiedUser()
+        && isValidFeeVoucher(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/students/$(incoming().studentId))
+        && get(/databases/$(database)/documents/students/$(incoming().studentId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(voucherId)
+        && isVerifiedUser()
+        && isValidFeeVoucher(incoming())
+        && isRecordOwner()
+        && incoming().ownerId == existing().ownerId
+        && incoming().studentId == existing().studentId
+        && incoming().voucherNo == existing().voucherNo
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status != 'voided' || isAdmin())
+        && (
+          isAdmin() ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentMethod', 'paidDate', 'notes', 'updatedAt'])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['reminderSentCount', 'updatedAt'])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'dueDate', 'notes', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(voucherId) && isVerifiedUser() && isRecordOwner();
+    }
+
+    // Custom Reminder Rules
+    match /reminderRules/{ruleId} {
+      allow get: if isValidId(ruleId) && isRecordOwner();
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(ruleId)
+        && isVerifiedUser()
+        && isValidReminderRule(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(ruleId)
+        && isVerifiedUser()
+        && isValidReminderRule(incoming())
+        && isRecordOwner()
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'triggerTiming', 'targetAudience',
+            'templateText', 'isEnabled', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(ruleId) && isVerifiedUser() && isRecordOwner();
+    }
+
+    // Message Logs (append-only)
+    match /messageLogs/{logId} {
+      allow get: if isValidId(logId) && isRecordOwner();
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidMessageLog(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isVerifiedUser() && isRecordOwner();
+    }
+
+    // Belt Promotion Tests & Candidates Subcollection (Master Gate)
+    match /beltTests/{testId} {
+      allow get: if isValidId(testId) && isRecordOwner();
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(testId)
+        && isVerifiedUser()
+        && isValidBeltPromotionTest(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(testId)
+        && isVerifiedUser()
+        && isValidBeltPromotionTest(incoming())
+        && isRecordOwner()
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status != 'cancelled' || isAdmin())
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'testDate', 'testTime', 'venue', 'examinerName',
+            'eligibleBelts', 'gradingFee', 'minAttendanceRequired',
+            'requirementsSummary', 'status', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(testId) && isVerifiedUser() && isRecordOwner();
+
+      match /candidates/{studentId} {
+        allow get: if isValidId(testId) && isValidId(studentId)
+          && isSignedIn()
+          && (
+            get(/databases/$(database)/documents/beltTests/$(testId)).data.ownerId == request.auth.uid ||
+            isAdmin()
+          );
+        allow list: if isValidId(testId)
+          && isSignedIn()
+          && (
+            get(/databases/$(database)/documents/beltTests/$(testId)).data.ownerId == request.auth.uid ||
+            isAdmin()
+          );
+        allow create: if isValidId(testId) && isValidId(studentId)
+          && isVerifiedUser()
+          && isValidBeltTestCandidate(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().testId == testId
+          && incoming().studentId == studentId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/beltTests/$(testId))
+          && get(/databases/$(database)/documents/beltTests/$(testId)).data.ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/students/$(studentId))
+          && get(/databases/$(database)/documents/students/$(studentId)).data.ownerId == request.auth.uid;
+        allow update: if isValidId(testId) && isValidId(studentId)
+          && isVerifiedUser()
+          && isValidBeltTestCandidate(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().testId == existing().testId
+          && incoming().studentId == existing().studentId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            get(/databases/$(database)/documents/beltTests/$(testId)).data.ownerId == request.auth.uid ||
+            isAdmin()
+          )
+          && (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'studentName', 'currentBelt', 'targetBelt',
+              'readinessStatus', 'notifiedWhatsapp', 'coachNotes', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(testId) && isValidId(studentId)
+          && isVerifiedUser()
+          && (
+            get(/databases/$(database)/documents/beltTests/$(testId)).data.ownerId == request.auth.uid ||
+            isAdmin()
+          );
+      }
+    }
+
+    // Connected Google Forms metadata
+    match /academyForms/{formDocId} {
+      allow get: if isValidId(formDocId) && isRecordOwner();
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(formDocId)
+        && isVerifiedUser()
+        && isValidAcademyForm(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(formDocId)
+        && isVerifiedUser()
+        && isValidAcademyForm(incoming())
+        && isRecordOwner()
+        && incoming().ownerId == existing().ownerId
+        && incoming().formId == existing().formId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'responderUri', 'linkedProgramId',
+            'linkedProgramName', 'notes', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(formDocId) && isVerifiedUser() && isRecordOwner();
+    }
+  }
+}
